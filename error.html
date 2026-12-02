@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Failed - MyFitness</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;">
+  <div class="error-message" style="max-width:500px;">
+    <div class="error-icon">😕</div>
+    <h3>Payment Failed</h3>
+    <p>Your payment could not be processed. Please try again.</p>
+    <p style="margin-top:1rem;color:#a0a0b0;">Transaction ID: <span id="txId"></span></p>
+    <div style="margin-top:2rem;display:flex;gap:1rem;justify-content:center;">
+      <a href="index.html#register" class="btn btn-primary">Try Again</a>
+      <a href="index.html" class="btn btn-outline">Go to Home</a>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const txId = params.get('tx');
+    document.getElementById('txId').textContent = txId || 'N/A';
+  </script>
+</body>
+</html>

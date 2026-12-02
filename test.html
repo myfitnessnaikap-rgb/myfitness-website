@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test - MyFitness</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div style="max-width:600px;margin:100px auto;padding:2rem;background:#1a1a2e;border-radius:12px;border:1px solid #2a2a40;">
+    <h1 style="color:#e94560;margin-bottom:1rem;">🧪 Test Dashboard</h1>
+    
+    <!-- CORS Extension Setup -->
+    <div style="margin-bottom:2rem;padding:1.5rem;background:#16213e;border-radius:8px;border-left:4px solid #feca57;">
+      <h3 style="color:#feca57;margin-bottom:0.5rem;">🔑 CORS Extension Setup (Required for Local Testing)</h3>
+      <p style="color:#a0a0b0;font-size:0.9rem;margin-bottom:1rem;">Localhost needs a CORS extension to call Google Apps Script. Install ONE of these:</p>
+      
+      <div style="background:#0a0a0f;padding:1rem;border-radius:6px;font-family:monospace;font-size:0.85rem;color:#00d2d3;">
+        <strong>Chrome/Edge:</strong> "CORS Unblock" or "Allow CORS"<br>
+        <strong>Firefox:</strong> "CORS-Anywhere" or "Enable CORS"<br>
+        <strong>All Browsers:</strong> See list below 👇
+      </div>
+
+      <h4 style="color:#fff;margin-top:1rem;">📦 Recommended Extensions (Free):</h4>
+      <ul style="color:#a0a0b0;font-size:0.9rem;line-height:1.8;">
+        <li><a href="https://chromewebstore.google.com/detail/cors-unblock/zhijlllanpgfkgeghmjeklchdfaodkainm" target="_blank" style="color:#e94560;">🌐 CORS Unblock - Chrome Web Store</a></li>
+        <li><a href="https://addons.mozilla.org/en-US/firefox/addon/allow-cors/" target="_blank" style="color:#e94560;">🦊 Allow CORS - Firefox Add-ons</a></li>
+        <li><a href="https://chrome.google.com/webstore/detail/allow-control-allow-origi/unzncijdgeifpbnfmnolnnbopjbg" target="_blank" style="color:#e94560;">🔓 Allow Control-Allow-Origin - Chrome</a></li>
+      </ul>
+
+      <p style="color:#a0a0b0;font-size:0.85rem;margin-top:1rem;"><strong>⚠️ Important:</strong> Enable the extension, then refresh your browser!</p>
+    </div>
+
+    <!-- API Test -->
+    <div style="margin-bottom:2rem;">
+      <h3 style="color:#fff;">Google Apps Script Status</h3>
+      <button onclick="testAPI()" class="btn btn-primary" style="margin-top:1rem;">Test API Connection</button>
+      <pre id="apiResult" style="margin-top:1rem;padding:1rem;background:#0a0a0f;border-radius:8px;color:#00d2d3;white-space:pre-wrap;font-size:0.9rem;"></pre>
+    </div>
+
+    <!-- Plans Test -->
+    <div style="margin-bottom:2rem;">
+      <h3 style="color:#fff;">Plans Data</h3>
+      <button onclick="testPlans()" class="btn btn-outline" style="margin-top:1rem;">Load Plans</button>
+      <pre id="plansResult" style="margin-top:1rem;padding:1rem;background:#0a0a0f;border-radius:8px;color:#00d2d3;white-space:pre-wrap;font-size:0.9rem;"></pre>
+    </div>
+
+    <!-- Mock Mode -->
+    <div style="margin-bottom:2rem;">
+      <h3 style="color:#fff;">💡 Quick Test (No Extension Needed)</h3>
+      <p style="color:#a0a0b0;font-size:0.9rem;margin-top:0.5rem;">Can't install extension? Enable MOCK_MODE for testing:</p>
+      <ol style="color:#a0a0b0;font-size:0.85rem;line-height:1.8;margin-top:0.5rem;">
+        <li>Open <code style="background:#16213e;padding:0.2rem 0.4rem;border-radius:4px;">script.js</code></li>
+        <li>Change <code style="background:#16213e;padding:0.2rem 0.4rem;border-radius:4px;">MOCK_MODE: false</code> to <code style="background:#16213e;padding:0.2rem 0.4rem;border-radius:4px;">MOCK_MODE: true</code></li>
+        <li>Refresh browser - uses sample data!</li>
+      </ol>
+    </div>
+
+    <!-- Checklist -->
+    <hr style="margin:2rem 0;border-color:#2a2a40;" />
+    
+    <div>
+      <h3 style="color:#fff;">📋 Quick Checklist</h3>
+      <ol style="color:#a0a0b0;margin-top:0.5rem;line-height:2;font-size:0.9rem;">
+        <li>Install CORS extension (see above)</li>
+        <li>Enable the extension in browser toolbar</li>
+        <li>Open <code style="background:#16213e;padding:0.2rem 0.4rem;border-radius:4px;">http://localhost:3000</code></li>
+        <li>Check console (F12) - should show plans loading</li>
+        <li>Fill form and submit to test registration</li>
+      </ol>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxYcQs8n99-SrDnWLWvEl6pFUOxbKmaSQetni3Us_XuBdhSN0C9OiN5J2IGDa4VdDVv/exec';
+
+    async function testAPI() {
+      const result = document.getElementById('apiResult');
+      result.textContent = 'Testing connection...';
+
+      try {
+        const url = `${API_URL}?action=test`;
+        console.log('🌐 Fetching:', url);
+        const response = await fetch(url);
+        const data = await response.json();
+        
+        if (data.success) {
+          result.textContent = `✅ API is working!\n${JSON.stringify(data, null, 2)}`;
+          result.style.color = '#00d2d3';
+        } else {
+          result.textContent = `❌ Error: ${data.message}`;
+          result.style.color = '#ff6b6b';
+        }
+      } catch (error) {
+        result.textContent = `❌ Connection failed:\n${error.message}\n\nPossible causes:\n- CORS extension not enabled\n- Google Apps Script not deployed properly\n- URL is incorrect`;
+        result.style.color = '#ff6b6b';
+      }
+    }
+
+    async function testPlans() {
+      const result = document.getElementById('plansResult');
+      result.textContent = 'Loading plans...';
+
+      try {
+        const url = `${API_URL}?action=getPlans`;
+        console.log('🌐 Fetching:', url);
+        const response = await fetch(url);
+        const data = await response.json();
+        
+        if (data.success && data.plans) {
+          result.textContent = `✅ Loaded ${data.plans.length} plan(s):\n${JSON.stringify(data.plans, null, 2)}`;
+          result.style.color = '#00d2d3';
+        } else {
+          result.textContent = `❌ Error: ${data.message || 'No plans found'}`;
+          result.style.color = '#ff6b6b';
+        }
+      } catch (error) {
+        result.textContent = `❌ Failed to load plans:\n${error.message}\n\n💡 TIP: Install a CORS extension or use MOCK_MODE`;
+        result.style.color = '#ff6b6b';
+      }
+    }
+
+    // Auto-test on load
+    window.addEventListener('DOMContentLoaded', () => {
+      testAPI();
+    });
+  </script>
+</body>
+</html>

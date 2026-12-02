@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyFitness - Gym Registration</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="#" class="logo">💪 MyFitness</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation">
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#home">Home</a></li>
+        <li><a href="#plans">Plans</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#register" class="btn btn-nav">Join Now</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section id="home" class="hero">
+    <div class="hero-overlay"></div>
+    <div class="hero-content">
+      <h1 class="hero-title">Transform Your Body</h1>
+      <p class="hero-subtitle">Join the #1 Gym Community in Nepal. Start your fitness journey today.</p>
+      <a href="#register" class="btn btn-primary btn-lg">Get Started Free</a>
+      <div class="hero-stats">
+        <div class="stat">
+          <span class="stat-number">500+</span>
+          <span class="stat-label">Active Members</span>
+        </div>
+        <div class="stat">
+          <span class="stat-number">20+</span>
+          <span class="stat-label">Expert Trainers</span>
+        </div>
+        <div class="stat">
+          <span class="stat-number">50+</span>
+          <span class="stat-label">Equipment</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section id="features" class="features">
+    <h2 class="section-title">Why Choose Us?</h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🏋️</div>
+        <h3>Modern Equipment</h3>
+        <p>State-of-the-art gym equipment from top brands worldwide.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">👨‍🏫</div>
+        <h3>Certified Trainers</h3>
+        <p>Personal guidance from certified fitness professionals.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🕐</div>
+        <h3>Open 24/7</h3>
+        <p>Train at your convenience, anytime you want.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🚿</div>
+        <h3>Clean Facilities</h3>
+        <p>Pristine locker rooms and changing facilities.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Plans Section -->
+  <section id="plans" class="plans">
+    <h2 class="section-title">Our Plans</h2>
+    <p class="section-subtitle">Choose the plan that fits your goals</p>
+    <div class="plans-grid" id="plansGrid">
+      <!-- Plans will be loaded dynamically from Google Sheets -->
+      <div class="plan-card loading">
+        <div class="spinner"></div>
+      </div>
+      <div class="plan-card loading">
+        <div class="spinner"></div>
+      </div>
+      <div class="plan-card loading">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Registration Section -->
+  <section id="register" class="register-section">
+    <div class="register-container">
+      <h2 class="section-title">Register Now</h2>
+      <p class="section-subtitle">Fill in your details to get started</p>
+
+      <form id="registrationForm" class="register-form">
+        <!-- Personal Information -->
+        <div class="form-section">
+          <h3 class="form-section-title">📋 Personal Information</h3>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="fullName">Full Name *</label>
+              <input type="text" id="fullName" name="fullName" required placeholder="Enter your full name" />
+            </div>
+            <div class="form-group">
+              <label for="email">Email Address *</label>
+              <input type="email" id="email" name="email" required placeholder="you@example.com" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="phone">Phone Number *</label>
+              <input type="tel" id="phone" name="phone" required placeholder="+977 98XXXXXXXX" />
+            </div>
+            <div class="form-group">
+              <label for="dob">Date of Birth *</label>
+              <input type="date" id="dob" name="dob" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="weight">Weight (kg) *</label>
+              <input type="number" id="weight" name="weight" required placeholder="e.g., 70" min="20" max="300" step="0.1" />
+            </div>
+            <div class="form-group">
+              <label for="height">Height (cm) *</label>
+              <input type="number" id="height" name="height" required placeholder="e.g., 170" min="50" max="250" step="0.1" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="healthIssues">Health Issues / Allergies</label>
+            <textarea id="healthIssues" name="healthIssues" placeholder="Any health conditions, allergies, or injuries we should know about?" rows="3"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="profilePhoto">Profile Photo *</label>
+            <input type="file" id="profilePhoto" name="profilePhoto" accept="image/*" required />
+            <small class="form-hint">Upload a clear profile photo (JPG, PNG - max 2MB)</small>
+          </div>
+        </div>
+
+        <!-- Plan Selection -->
+        <div class="form-section">
+          <h3 class="form-section-title">💰 Select Your Plan</h3>
+          <div class="plan-selection" id="planSelection">
+            <!-- Plans will be loaded dynamically -->
+            <div class="plan-option loading-plan">
+              <div class="spinner-sm"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Terms & Submit -->
+        <div class="form-section form-actions">
+          <label class="checkbox-label">
+            <input type="checkbox" id="acceptTerms" required />
+            <span>I agree to the terms and conditions</span>
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg btn-submit" id="submitBtn">
+            <span id="submitText">Register</span>
+            <div class="spinner" id="submitSpinner" style="display: none;"></div>
+          </button>
+        </div>
+      </form>
+
+      <!-- Success Message -->
+      <div id="successMessage" class="success-message" style="display: none;">
+        <div class="success-icon">✅</div>
+        <h3>Registration Successful!</h3>
+        <p>Your membership has been activated. Welcome to MyFitness!</p>
+        <button class="btn btn-primary" onclick="resetForm()">Register Another Member</button>
+      </div>
+
+      <!-- Error Message -->
+      <div id="errorMessage" class="error-message" style="display: none;">
+        <div class="error-icon">❌</div>
+        <h3>Something went wrong</h3>
+        <p id="errorText">Please try again.</p>
+        <button class="btn btn-outline" onclick="hideError()">Try Again</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-content">
+      <div class="footer-section">
+        <h3>💪 MyFitness</h3>
+        <p>Your fitness journey starts here. Join us today!</p>
+      </div>
+      <div class="footer-section">
+        <h3>Contact</h3>
+        <p>📍 Kathmandu, Nepal</p>
+        <p>📞 +977 98XXXXXXXX</p>
+        <p>✉️ info@myfitness.com</p>
+      </div>
+      <div class="footer-section">
+        <h3>Quick Links</h3>
+        <a href="#home">Home</a>
+        <a href="#plans">Plans</a>
+        <a href="#features">Features</a>
+        <a href="#register">Register</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2025 MyFitness. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
