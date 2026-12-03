@@ -50,8 +50,9 @@ var CONFIG = {
   FONEPAY: {
     MERCHANT_CODE: 'YOUR_MERCHANT_CODE',
     TRANSLATION_KEY: 'YOUR_TRANSLATION_KEY',
-    SALT: 'YOUR_SALT_VALUE',
-    DOMAIN: 'https://payment.fonepay.com.np'
+    USERNAME: 'YOUR_USERNAME',
+    PASSWORD: 'YOUR_PASSWORD',
+    DOMAIN: 'https://merchantapi.fonepay.com/api'
   },
 
   // Sheet names
@@ -110,6 +111,51 @@ function doGet(e) {
       } catch (testErr) {
         return sendJSON({ success: false, message: 'Spreadsheet access failed: ' + testErr.toString() });
       }
+    case 'checkPaymentStatus':
+      // Check if payment is completed for a transaction
+      try {
+        var txId = params.transactionId || '';
+        if (!txId) {
+          return sendJSON({ success: false, message: 'Transaction ID required' });
+        }
+
+        var spreadsheet = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+        var sheet = spreadsheet.getSheetByName(CONFIG.MEMBERS_SHEET);
+        if (!sheet) {
+          throw new Error('Members sheet not found');
+        }
+
+        var data = sheet.getDataRange().getValues();
+        var headers = data[0];
+        var txIndex = -1;
+        var statusIndex = -1;
+
+        for (var i = 0; i < headers.length; i++) {
+          if (headers[i] === 'Transaction ID') txIndex = i;
+          if (headers[i] === 'Payment Status') statusIndex = i;
+        }
+
+        if (txIndex === -1 || statusIndex === -1) {
+          return sendJSON({ success: false, message: 'Required columns not found' });
+        }
+
+        for (var j = 1; j < data.length; j++) {
+          if (String(data[j][txIndex]) === String(txId)) {
+            var status = String(data[j][statusIndex]).toUpperCase();
+            return sendJSON({
+              success: true,
+              transactionId: txId,
+              paymentStatus: status,
+              isPaid: status === 'PAID' || status === 'COMPLETED'
+            });
+          }
+        }
+
+        return sendJSON({ success: false, message: 'Transaction not found', paymentStatus: 'NOT_FOUND' });
+
+      } catch (err) {
+        return sendJSON({ success: false, message: 'Error checking status: ' + err.toString() });
+      }
     default:
       return sendJSON({ success: false, message: 'Invalid action' });
   }
@@ -148,6 +194,11 @@ function doPost(e) {
       result = registerMember(formData);
     } else if (action === 'paymentCallback') {
       result = handlePaymentCallback(formData);
+    } else if (action === 'generateQr') {
+      // Generate Fonepay dynamic QR code
+      var amount = formData.amount || '0';
+      var transactionId = formData.transactionId || '';
+      result = generateQr(amount, transactionId);
     } else {
       result = { success: false, message: 'Invalid action: ' + action };
     }
@@ -397,6 +448,138 @@ function handlePaymentCallback(formData) {
 
   } catch (error) {
     var msg = 'handlePaymentCallback error: ' + error.toString();
+    Logger.log(msg);
+    saveDebugLog(msg);
+    return { success: false, message: msg };
+  }
+}
+
+// ========================================
+// FONEPAY DYNAMIC QR GENERATION
+// ========================================
+
+/**
+ * Generate HMAC_SHA512 signature for Fonepay API requests.
+ */
+function generateHmacSha512(secretKey, message) {
+  try {
+    var keyBytes = Utilities.newBlob(secretKey).getBytes();
+    var mac = Utilities.hmacSha512Signature(message, keyBytes);
+    return byteToHex(mac);
+  } catch (e) {
+    Logger.log('HMAC generation failed: ' + e.toString());
+    return '';
+  }
+}
+
+/**
+ * Convert byte array to lowercase hex string.
+ */
+function byteToHex(byteArray) {
+  var hex = [];
+  for (var i = 0; i < byteArray.length; i++) {
+    var b = byteArray[i];
+    if (b < 0) b += 256;
+    var hexChar = '0123456789abcdef'.substring((b >> 4) & 0xf, (b >> 4) & 0xf + 1);
+    hex.push(hexChar);
+    hexChar = '0123456789abcdef'.substring(b & 0xf, b & 0xf + 1);
+    hex.push(hexChar);
+  }
+  return hex.join('');
+}
+
+/**
+ * Generate Fonepay dynamic QR code for a given amount and transaction.
+ */
+function generateQr(amount, transactionId) {
+  try {
+    var merchantCode = CONFIG.FONEPAY.MERCHANT_CODE;
+    var translationKey = CONFIG.FONEPAY.TRANSLATION_KEY;
+    var username = CONFIG.FONEPAY.USERNAME;
+    var password = CONFIG.FONEPAY.PASSWORD;
+    var apiBase = CONFIG.FONEPAY.DOMAIN || 'https://merchantapi.fonepay.com/api';
+
+    if (!merchantCode || merchantCode === 'YOUR_MERCHANT_CODE') {
+      throw new Error('Fonepay MERCHANT_CODE not configured');
+    }
+    if (!translationKey || translationKey === 'YOUR_TRANSLATION_KEY') {
+      throw new Error('Fonepay TRANSLATION_KEY not configured');
+    }
+
+    // Generate unique PRN (Product Reference Number) for this transaction
+    var prn = 'GYM' + transactionId + '_' + Date.now().toString();
+
+    // Build HMAC message: AMOUNT,PRN,MERCHANT-CODE,REMARKS1,REMARKS2
+    var remarks1 = 'MyFitness Gym - ' + transactionId;
+    var remarks2 = 'Membership Fee';
+    var hmacMessage = amount + ',' + prn + ',' + merchantCode + ',' + remarks1 + ',' + remarks2;
+    var dataValidation = generateHmacSha512(translationKey, hmacMessage);
+
+    // Build request payload
+    var payload = {
+      'amount': String(amount),
+      'remarks1': remarks1,
+      'remarks2': remarks2,
+      'prn': prn,
+      'merchantCode': merchantCode,
+      'dataValidation': dataValidation,
+      'username': username,
+      'password': password
+    };
+
+    Logger.log('Fonepay QR request: ' + JSON.stringify(payload));
+
+    // Send POST request to Fonepay API
+    var url = apiBase + '/merchant/merchantDetailsForThirdParty/thirdPartyDynamicQrDownload';
+    var payloadString = JSON.stringify(payload);
+    var options = {
+      'method': 'post',
+      'contentType': 'application/json',
+      'payload': payloadString,
+      'muteHttpLogging': true
+    };
+
+    var response = UrlFetchApp.fetch(url, options);
+    var jsonResponse = JSON.parse(response.getContentText());
+
+    Logger.log('Fonepay QR response: ' + JSON.stringify(jsonResponse));
+
+    if (jsonResponse.success && jsonResponse.qrMessage) {
+      // Save QR details to Members sheet for tracking
+      try {
+        var spreadsheet = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+        var sheet = spreadsheet.getSheetByName(CONFIG.MEMBERS_SHEET);
+        if (sheet) {
+          var qrData = JSON.stringify({
+            prn: prn,
+            qrMessage: jsonResponse.qrMessage,
+            wsUrl: jsonResponse.thirdpartyQrWebSocketUrl || ''
+          });
+          // Append QR data to a new sheet for tracking
+          var qrSheet = spreadsheet.getSheetByName('QrData');
+          if (!qrSheet) {
+            qrSheet = spreadsheet.insertSheet('QrData');
+            qrSheet.appendRow(['Transaction ID', 'PRN', 'QR Message', 'WebSocket URL', 'Created At']);
+          }
+          qrSheet.appendRow([transactionId, prn, jsonResponse.qrMessage, jsonResponse.thirdpartyQrWebSocketUrl || '', new Date()]);
+        }
+      } catch (e) {
+        Logger.log('Failed to save QR data: ' + e.toString());
+      }
+
+      return {
+        success: true,
+        transactionId: transactionId,
+        qrMessage: jsonResponse.qrMessage,
+        wsUrl: jsonResponse.thirdpartyQrWebSocketUrl || '',
+        message: 'QR code generated successfully'
+      };
+    } else {
+      throw new Error(jsonResponse.message || 'Failed to generate QR');
+    }
+
+  } catch (error) {
+    var msg = 'generateQr error: ' + error.toString();
     Logger.log(msg);
     saveDebugLog(msg);
     return { success: false, message: msg };

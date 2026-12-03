@@ -360,13 +360,45 @@ async function handleFormSubmit(e) {
 
     console.log('✅ Registration confirmed by server:', result.message);
 
-    // Step 3: Show success message and redirect to thank-you page
-    submitText.textContent = 'Registration Successful!';
-    submitSpinner.style.display = 'none';
+    // Step 3: Generate Fonepay QR code for payment
+    submitText.textContent = 'Generating Payment QR...';
     
-    setTimeout(() => {
-      window.location.href = 'thank-you.html?txId=' + transactionId;
-    }, 1500);
+    try {
+      const qrResult = await submitViaForm(uploadUrl, {
+        action: 'generateQr',
+        transactionId: transactionId,
+        amount: selectedPlan.price
+      });
+
+      console.log('📱 QR generation result:', qrResult);
+
+      if (!qrResult.success) {
+        // QR generation failed - still show success page but no payment
+        submitText.textContent = 'Registration Successful!';
+        submitSpinner.style.display = 'none';
+        setTimeout(() => {
+          window.location.href = 'thank-you.html?txId=' + transactionId;
+        }, 1500);
+        return;
+      }
+
+      // QR generated successfully - redirect to thank-you with QR data
+      submitText.textContent = 'Registration Successful!';
+      submitSpinner.style.display = 'none';
+      
+      setTimeout(() => {
+        window.location.href = 'thank-you.html?txId=' + transactionId + '&qrMessage=' + encodeURIComponent(qrResult.qrMessage);
+      }, 1500);
+
+    } catch (qrError) {
+      console.error('❌ QR generation failed:', qrError);
+      // Still redirect to thank-you page (registration succeeded)
+      submitText.textContent = 'Registration Successful!';
+      submitSpinner.style.display = 'none';
+      setTimeout(() => {
+        window.location.href = 'thank-you.html?txId=' + transactionId;
+      }, 1500);
+    }
 
   } catch (error) {
     console.error('❌ Form submission error:', error);

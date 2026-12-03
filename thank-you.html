@@ -3,16 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Payment Successful - MyFitness</title>
+  <title>Registration Complete - MyFitness</title>
   <link rel="stylesheet" href="style.css" />
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 </head>
 <body style="display:flex;align-items:center;justify-content:center;min-height:100vh;">
-  <div class="success-message" style="max-width:500px;">
+  <div class="success-message" style="max-width:500px;text-align:center;">
     <div class="success-icon">🎉</div>
     <h3>Welcome to MyFitness!</h3>
-    <p>Your payment was successful and membership is now active.</p>
-    <p style="margin-top:1rem;color:#a0a0b0;">Transaction ID: <span id="txId"></span></p>
+    <p>Your registration has been completed successfully.</p>
+
+    <div id="paymentSection" style="margin-top:2rem;padding:1.5rem;background:#1a1a2e;border-radius:12px;border:1px solid #303050;">
+      <h4 style="color:#e5e5f7;margin-bottom:1rem;">💳 Complete Your Payment</h4>
+      <p style="color:#a0a0b0;font-size:0.9rem;margin-bottom:1rem;">Scan the QR code below using any Fonepay-supported app:</p>
+
+      <!-- QR Code Image -->
+      <div id="qrContainer" style="display:none;">
+        <img id="qrImage" src="" alt="Fonepay QR Code" style="max-width:250px;width:100%;height:auto;border-radius:8px;" />
+        <p style="margin-top:1rem;color:#e5e5f7;font-weight:bold;" id="amountDisplay"></p>
+      </div>
+
+      <!-- Loading State -->
+      <div id="qrLoading" style="text-align:center;padding:2rem;">
+        <div class="spinner" style="margin:0 auto 1rem;"></div>
+        <p style="color:#a0a0b0;">Generating payment QR...</p>
+      </div>
+
+      <!-- Error State -->
+      <div id="qrError" style="display:none;text-align:center;">
+        <p style="color:#ff6b6b;">Unable to generate QR code</p>
+        <p style="color:#a0a0b0;font-size:0.9rem;margin-top:0.5rem;">Please contact support for payment assistance.</p>
+      </div>
+    </div>
+
+    <p style="margin-top:1.5rem;color:#a0a0b0;">
+      Transaction ID: <span id="txId" style="color:#e5e5f7;font-weight:bold;"></span>
+    </p>
+
     <div style="margin-top:2rem;display:flex;gap:1rem;justify-content:center;">
       <a href="index.html" class="btn btn-primary">Go to Home</a>
       <a href="#" class="btn btn-outline" onclick="window.print()">Print Receipt</a>
@@ -20,9 +47,88 @@
   </div>
 
   <script>
+    /* ========================================
+       CONFIGURATION
+    ======================================== */
+    const CONFIG = {
+      API_URL: 'https://script.google.com/macros/s/AKfycbxYcQs8n99-SrDnWLWvEl6pFUOxbKmaSQetni3Us_XuBdhSN0C9OiN5J2IGDa4VdDVv/exec'
+    };
+
+    /* ========================================
+       STATE MANAGEMENT
+    ======================================== */
     const params = new URLSearchParams(window.location.search);
-    const txId = params.get('tx');
-    document.getElementById('txId').textContent = txId || 'N/A';
+    const txId = params.get('txId') || 'N/A';
+    const qrMessage = params.get('qrMessage');
+    let paymentChecked = false;
+    let pollCount = 0;
+
+    document.getElementById('txId').textContent = txId;
+
+    /* ========================================
+       DISPLAY QR CODE
+    ======================================== */
+    if (qrMessage && qrMessage !== 'undefined' && qrMessage.trim() !== '') {
+      displayQrCode(qrMessage);
+    } else {
+      document.getElementById('qrLoading').style.display = 'none';
+      document.getElementById('qrError').style.display = 'block';
+    }
+
+    function displayQrCode(qrData) {
+      document.getElementById('qrLoading').style.display = 'none';
+      document.getElementById('qrContainer').style.display = 'block';
+
+      // Generate QR code image using Google Chart API
+      const qrSize = 280;
+      const encodedData = encodeURIComponent(qrData);
+      const qrImageUrl = `https://chart.googleapis.com/chart?cht=qr&chsize=${qrSize}x${qrSize}&chld=L|0&chl=${encodedData}`;
+
+      document.getElementById('qrImage').src = qrImageUrl;
+    }
+
+    /* ========================================
+       POLL FOR PAYMENT STATUS
+    ======================================== */
+    function checkPaymentStatus() {
+      if (paymentChecked || pollCount >= 20) {
+        // Max 10 polls (5 seconds at 500ms intervals)
+        return;
+      }
+
+      pollCount++;
+
+      fetch(CONFIG.API_URL + '?action=checkPaymentStatus&transactionId=' + encodeURIComponent(txId))
+        .then(response => response.json())
+        .then(data => {
+          if (data.success && data.isPaid) {
+            paymentChecked = true;
+            showPaymentSuccess(data.paymentStatus);
+          } else if (data.paymentStatus === 'PENDING' || data.paymentStatus === 'NOT_FOUND') {
+            // Still waiting - continue polling
+          }
+        })
+        .catch(err => {
+          console.warn('Polling failed:', err);
+        });
+    }
+
+    function showPaymentSuccess(status) {
+      const paymentSection = document.getElementById('paymentSection');
+      paymentSection.innerHTML = `
+        <div style="text-align:center;">
+          <div class="success-icon" style="font-size:3rem;">✅</div>
+          <h4 style="color:#00d2d3;margin-top:1rem;">Payment Complete!</h4>
+          <p style="color:#a0a0b0;margin-top:0.5rem;">Your membership is now fully activated.</p>
+          <p style="color:#e5e5f7;margin-top:1rem;font-weight:bold;">Status: ${status}</p>
+        </div>
+      `;
+    }
+
+    // Start polling after 2 seconds (give user time to scan QR)
+    setTimeout(() => {
+      setInterval(checkPaymentStatus, 500);
+    }, 2000);
   </script>
 </body>
 </html>

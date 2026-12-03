@@ -653,12 +653,38 @@ section {
   }
 }
 
-@media (max-width: 480px) {
-  section {
-    padding: 3rem 1rem;
-  }
+/* ========================================
+   QR CODE PAYMENT SECTION (Thank You Page)
+======================================== */
+#paymentSection {
+  background: var(--bg-card);
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  padding: 1.5rem;
+  margin-top: 2rem;
+}
 
-  .form-section {
-    padding: 1.5rem;
+#qrContainer img {
+  max-width: 250px;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+#qrLoading .spinner {
+  margin: 0 auto 1rem;
+}
+
+#amountDisplay {
+  color: var(--success);
+  font-weight: bold;
+  font-size: 1.2rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 768px) {
+  #qrContainer img {
+    max-width: 200px;
   }
 }
