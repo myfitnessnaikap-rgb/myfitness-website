@@ -49,10 +49,11 @@ var CONFIG = {
   // Fonepay Configuration
   FONEPAY: {
     MERCHANT_CODE: 'YOUR_MERCHANT_CODE',
-    TRANSLATION_KEY: 'YOUR_TRANSLATION_KEY',
+    SECRET_KEY: 'YOUR_SECRET_KEY',           // HMAC signing key from Fonepay
     USERNAME: 'YOUR_USERNAME',
     PASSWORD: 'YOUR_PASSWORD',
-    DOMAIN: 'https://merchantapi.fonepay.com/api'
+    DEV_API: 'https://uat-new-merchant-api.fonepay.com/api',  // Sandbox
+    LIVE_API: 'https://merchantapi.fonepay.com/api'           // Production
   },
 
   // Sheet names
@@ -112,49 +113,49 @@ function doGet(e) {
         return sendJSON({ success: false, message: 'Spreadsheet access failed: ' + testErr.toString() });
       }
     case 'checkPaymentStatus':
-      // Check if payment is completed for a transaction
+      // Check payment status via Fonepay API using PRN lookup
       try {
         var txId = params.transactionId || '';
         if (!txId) {
           return sendJSON({ success: false, message: 'Transaction ID required' });
         }
 
+        // Find the PRN for this transaction from QrData sheet
         var spreadsheet = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
-        var sheet = spreadsheet.getSheetByName(CONFIG.MEMBERS_SHEET);
-        if (!sheet) {
-          throw new Error('Members sheet not found');
+        var qrSheet = spreadsheet.getSheetByName('QrData');
+        if (!qrSheet) {
+          return sendJSON({ success: false, message: 'QR data not found', paymentStatus: 'NOT_FOUND' });
         }
 
-        var data = sheet.getDataRange().getValues();
-        var headers = data[0];
-        var txIndex = -1;
-        var statusIndex = -1;
+        var qrData = qrSheet.getDataRange().getValues();
+        var prn = null;
 
-        for (var i = 0; i < headers.length; i++) {
-          if (headers[i] === 'Transaction ID') txIndex = i;
-          if (headers[i] === 'Payment Status') statusIndex = i;
-        }
-
-        if (txIndex === -1 || statusIndex === -1) {
-          return sendJSON({ success: false, message: 'Required columns not found' });
-        }
-
-        for (var j = 1; j < data.length; j++) {
-          if (String(data[j][txIndex]) === String(txId)) {
-            var status = String(data[j][statusIndex]).toUpperCase();
-            return sendJSON({
-              success: true,
-              transactionId: txId,
-              paymentStatus: status,
-              isPaid: status === 'PAID' || status === 'COMPLETED'
-            });
+        // First row is headers; look for matching transaction ID in column 0
+        for (var i = 1; i < qrData.length; i++) {
+          if (String(qrData[i][0]) === String(txId)) {
+            prn = String(qrData[i][1]); // PRN is in column 1
+            break;
           }
         }
 
-        return sendJSON({ success: false, message: 'Transaction not found', paymentStatus: 'NOT_FOUND' });
+        if (!prn) {
+          return sendJSON({ success: false, message: 'Transaction not found', paymentStatus: 'NOT_FOUND' });
+        }
+
+        // Call Fonepay API to check actual payment status
+        var fonepayResult = checkQrStatus(prn);
+
+        return sendJSON({
+          success: fonepayResult.success,
+          transactionId: txId,
+          prn: prn,
+          paymentStatus: fonepayResult.paymentStatus || 'UNKNOWN',
+          isPaid: fonepayResult.paymentStatus && (fonepayResult.paymentStatus.toLowerCase() === 'success' || fonepayResult.paymentStatus.toLowerCase() === 'completed'),
+          message: fonepayResult.message
+        });
 
       } catch (err) {
-        return sendJSON({ success: false, message: 'Error checking status: ' + err.toString() });
+        return sendJSON({ success: false, message: 'Error checking status: ' + err.toString(), paymentStatus: 'ERROR' });
       }
     default:
       return sendJSON({ success: false, message: 'Invalid action' });
@@ -494,16 +495,16 @@ function byteToHex(byteArray) {
 function generateQr(amount, transactionId) {
   try {
     var merchantCode = CONFIG.FONEPAY.MERCHANT_CODE;
-    var translationKey = CONFIG.FONEPAY.TRANSLATION_KEY;
+    var secretKey = CONFIG.FONEPAY.SECRET_KEY;
     var username = CONFIG.FONEPAY.USERNAME;
     var password = CONFIG.FONEPAY.PASSWORD;
-    var apiBase = CONFIG.FONEPAY.DOMAIN || 'https://merchantapi.fonepay.com/api';
+    var apiBase = CONFIG.FONEPAY.LIVE_API || 'https://merchantapi.fonepay.com/api';
 
     if (!merchantCode || merchantCode === 'YOUR_MERCHANT_CODE') {
       throw new Error('Fonepay MERCHANT_CODE not configured');
     }
-    if (!translationKey || translationKey === 'YOUR_TRANSLATION_KEY') {
-      throw new Error('Fonepay TRANSLATION_KEY not configured');
+    if (!secretKey || secretKey === 'YOUR_SECRET_KEY') {
+      throw new Error('Fonepay SECRET_KEY not configured');
     }
 
     // Generate unique PRN (Product Reference Number) for this transaction
@@ -513,7 +514,7 @@ function generateQr(amount, transactionId) {
     var remarks1 = 'MyFitness Gym - ' + transactionId;
     var remarks2 = 'Membership Fee';
     var hmacMessage = amount + ',' + prn + ',' + merchantCode + ',' + remarks1 + ',' + remarks2;
-    var dataValidation = generateHmacSha512(translationKey, hmacMessage);
+    var dataValidation = generateHmacSha512(secretKey, hmacMessage);
 
     // Build request payload
     var payload = {
@@ -583,6 +584,64 @@ function generateQr(amount, transactionId) {
     Logger.log(msg);
     saveDebugLog(msg);
     return { success: false, message: msg };
+  }
+}
+
+/**
+ * Check QR request status by calling Fonepay's check-status API.
+ * Returns payment status from Fonepay directly.
+ */
+function checkQrStatus(prn) {
+  try {
+    var merchantCode = CONFIG.FONEPAY.MERCHANT_CODE;
+    var secretKey = CONFIG.FONEPAY.SECRET_KEY;
+    var username = CONFIG.FONEPAY.USERNAME;
+    var password = CONFIG.FONEPAY.PASSWORD;
+    var apiBase = CONFIG.FONEPAY.LIVE_API || 'https://merchantapi.fonepay.com/api';
+
+    // Build HMAC message: PRN,MERCHANT-CODE (for check status)
+    var hmacMessage = prn + ',' + merchantCode;
+    var dataValidation = generateHmacSha512(secretKey, hmacMessage);
+
+    // Build request payload for check-status endpoint
+    var payload = {
+      'prn': prn,
+      'merchantCode': merchantCode,
+      'dataValidation': dataValidation,
+      'username': username,
+      'password': password
+    };
+
+    Logger.log('Fonepay Check Status request for PRN: ' + prn);
+
+    // Send POST request to Fonepay check-status API
+    var url = apiBase + '/merchant/merchantDetailsForThirdParty/thirdPartyDynamicQrGetStatus';
+    var payloadString = JSON.stringify(payload);
+    var options = {
+      'method': 'post',
+      'contentType': 'application/json',
+      'payload': payloadString,
+      'muteHttpLogging': true
+    };
+
+    var response = UrlFetchApp.fetch(url, options);
+    var jsonResponse = JSON.parse(response.getContentText());
+
+    Logger.log('Fonepay Check Status response: ' + JSON.stringify(jsonResponse));
+
+    return {
+      success: true,
+      prn: prn,
+      paymentStatus: jsonResponse.paymentStatus || 'UNKNOWN',
+      fonepayTraceId: jsonResponse.fonepayTraceId || '',
+      message: jsonResponse.message || 'Status checked'
+    };
+
+  } catch (error) {
+    var msg = 'checkQrStatus error: ' + error.toString();
+    Logger.log(msg);
+    saveDebugLog(msg);
+    return { success: false, message: msg, paymentStatus: 'ERROR' };
   }
 }
 

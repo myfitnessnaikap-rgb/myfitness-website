@@ -18,7 +18,7 @@ You need to obtain these from your Fonepay merchant account:
 | Variable | Description | Where to Find |
 |----------|-------------|---------------|
 | `MERCHANT_CODE` | Your unique merchant identifier | Fonepay dashboard / contract |
-| `TRANSLATION_KEY` | HMAC signing key | Generated in Fonepay merchant portal |
+| `SECRET_KEY` | HMAC signing key (for SHA512 signature) | Generated in Fonepay merchant portal |
 | `USERNAME` | API username for QR requests | Fonepay integration docs |
 | `PASSWORD` | API password for QR requests | Fonepay integration docs |
 
@@ -36,10 +36,10 @@ var CONFIG = {
   
   FONEPAY: {
     MERCHANT_CODE: 'YOUR_ACTUAL_MERCHANT_CODE',    // e.g., 'MF00123'
-    TRANSLATION_KEY: 'YOUR_ACTUAL_TRANSLATION_KEY', // Long alphanumeric string
+    SECRET_KEY: 'YOUR_ACTUAL_SECRET_KEY',           // HMAC signing key (SHA512)
     USERNAME: 'YOUR_API_USERNAME',                  // API username
     PASSWORD: 'YOUR_API_PASSWORD',                  // API password
-    DOMAIN: 'https://merchantapi.fonepay.com/api'  // Production URL
+    LIVE_API: 'https://merchantapi.fonepay.com/api' // Production URL
   }
 };
 ```
@@ -65,9 +65,9 @@ var CONFIG = {
 Use the local test endpoint to verify setup:
 
 ```bash
-# Test locally with Node server
+# Test locally with Node server (using sandbox credentials)
 curl -X POST http://localhost:3000 \
-  -d "action=generateQr&transactionId=TEST123&amount=500"
+  -d "action=generateQr&transactionId=TEST123&amount=50"
 ```
 
 Expected response (HTML with postMessage):
@@ -131,7 +131,16 @@ Fonepay provides a sandbox/testing environment:
 Update `CONFIG.FONEPAY.DOMAIN` accordingly.
 
 ### Test Credentials (Sandbox)
-Use test merchant credentials provided by Fonepay for sandbox testing. Do NOT use these in production.
+Use the provided test credentials from Fonepay for sandbox testing:
+
+```
+Merchant Code: fonepay123
+Secret Key: fonepay
+Username: bijayk
+Password: password
+```
+
+⚠️ Do NOT use these in production. Get your own credentials from Fonepay merchant portal.
 
 ---
 
